@@ -1,13 +1,17 @@
 import { getOrCreateMonthlySheet } from './drive.js';
 import {
     getMonthData,
-    savePoint
+    savePoint,
+    updatePoint,
+    deletePoint
 } from './sheets.js';
+import { calculateElapsed, validatePunchTimes } from './core.js';
 
 import { renderReports } from './reports.js';
 
 let clockInterval = null;
 let currentTimes = {};
+let pendingMutation = null;
 
 const ACTIONS = [
     'Entrada',
@@ -66,15 +70,31 @@ export function renderApp() {
     );
 
     app.addEventListener('click', async event => {
-        const button = event.target.closest('[data-action]');
+        const editButton = event.target.closest('[data-edit-point]');
+        const deleteButton = event.target.closest('[data-delete-point]');
+        const retryButton = event.target.closest('[data-retry-mutation]');
+        const actionButton = event.target.closest('[data-action]');
 
-        if (!button) {
-            return;
-        }
-
-        await handleAction(button.dataset.action);
+        if (editButton) openEditForm(editButton.dataset.editPoint);
+        else if (deleteButton) await handleDelete(deleteButton.dataset.deletePoint);
+        else if (retryButton) await retryPendingMutation();
+        else if (actionButton) await handleAction(actionButton.dataset.action);
     });
 
+    app.addEventListener('submit', async event => {
+        if (event.target.id !== 'edit-point-form') return;
+        event.preventDefault();
+        await handleEdit(event.target.dataset.action, new FormData(event.target).get('time'));
+    });
+
+    app.addEventListener('click', event => {
+        if (event.target.matches('[data-cancel-edit]')) closeEditForm();
+    });
+    app.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && document.getElementById('edit-point-form')) closeEditForm();
+    });
+
+    app.insertAdjacentHTML('beforeend', '<div id="edit-point-host"></div>');
     initializeSpreadsheet();
 }
 
@@ -174,6 +194,12 @@ async function handleAction(action) {
 }
 
 function updateTimeline(times) {
+    const actionSuffix = {
+        Entrada: 'entrada',
+        'Ida para o almoço': 'ida-almoco',
+        'Volta do almoço': 'volta-almoco',
+        Saída: 'saida'
+    };
     ACTIONS.forEach(action => {
         const item = document.querySelector(
             `.timeline-item[data-type="${CSS.escape(action)}"]`
@@ -191,6 +217,13 @@ function updateTimeline(times) {
 
         item.classList.toggle('filled', Boolean(value));
         timeElement.textContent = value || '--:--';
+        const controls = document.getElementById(`controls-${actionSuffix[action]}`);
+        if (controls) {
+            controls.replaceChildren();
+            if (value) {
+                controls.innerHTML = `<button type="button" class="btn-punch-edit" data-edit-point="${escapeHtml(action)}" aria-label="Editar ${escapeHtml(action)} das ${escapeHtml(value)}">Editar</button><button type="button" class="btn-punch-delete" data-delete-point="${escapeHtml(action)}" aria-label="Excluir ${escapeHtml(action)} das ${escapeHtml(value)}">Excluir</button>`;
+            }
+        }
     });
 }
 
@@ -222,41 +255,78 @@ function updatePrimaryAction(times) {
 function updateStats(times) {
     const elapsedElement = document.getElementById('stat-elapsed');
     const lunchElement = document.getElementById('stat-lunch');
-
-    const entrada = timeToMinutes(times.Entrada);
-    const saida = timeToMinutes(times.Saída);
-    const idaAlmoco = timeToMinutes(times['Ida para o almoço']);
-    const voltaAlmoco = timeToMinutes(times['Volta do almoço']);
+    const stats = calculateElapsed(times, nowInMinutes());
 
     if (elapsedElement) {
-        if (entrada === null) {
-            elapsedElement.textContent = '--';
-        } else {
-            const end = saida ?? nowInMinutes();
-            let total = end - entrada;
-
-            if (total < 0) {
-                total += 24 * 60; // expediente que cruza a meia-noite
-            }
-
-            elapsedElement.textContent = formatMinutes(total);
-        }
+        elapsedElement.textContent = times.Entrada ? formatMinutes(stats.trabalhado) : '--';
     }
-
     if (lunchElement) {
-        if (idaAlmoco === null) {
-            lunchElement.textContent = '--';
-        } else if (voltaAlmoco === null) {
-            lunchElement.textContent = 'Em andamento…';
+        lunchElement.textContent = stats.intervaloAlmoco === null
+            ? (times['Ida para o almoço'] ? 'Em andamento…' : '--')
+            : formatMinutes(stats.intervaloAlmoco);
+    }
+}
+
+function openEditForm(action) {
+    const value = currentTimes[action];
+    const host = document.getElementById('edit-point-host');
+    if (!value || !host) return;
+    host.innerHTML = `<form id="edit-point-form" class="edit-point-form" data-action="${escapeHtml(action)}" aria-label="Editar ${escapeHtml(action)}"><label for="edit-time">Novo horário para ${escapeHtml(action)}</label><input id="edit-time" name="time" type="time" required value="${escapeHtml(value)}"><div class="edit-point-actions"><button type="submit" class="btn-punch-edit">Salvar</button><button type="button" class="btn-punch-delete" data-cancel-edit>Cancelar</button></div></form>`;
+    document.getElementById('edit-time').focus();
+}
+
+function closeEditForm() {
+    document.getElementById('edit-point-host')?.replaceChildren();
+}
+
+async function handleEdit(action, time) {
+    if (!ACTIONS.includes(action) || !window.spreadsheetId) return;
+    const candidate = { ...currentTimes, [action]: time };
+    const validation = validatePunchTimes(candidate, nowInMinutes());
+    if (!validation.valid) {
+        showFeedback(validation.error, 'error');
+        return;
+    }
+    await runMutation({ type: 'edit', action, time });
+}
+
+async function handleDelete(action) {
+    if (!ACTIONS.includes(action) || !window.spreadsheetId) return;
+    if (!window.confirm('Tem certeza que deseja excluir este ponto?')) return;
+    await runMutation({ type: 'delete', action });
+}
+
+async function retryPendingMutation() {
+    if (!pendingMutation || !window.spreadsheetId) return;
+    await runMutation(pendingMutation);
+}
+
+async function runMutation(mutation) {
+    if (!window.spreadsheetId) return;
+    pendingMutation = mutation;
+    const buttons = document.querySelectorAll('.timeline-controls button, #edit-point-form button, [data-retry-mutation]');
+    buttons.forEach(button => { button.disabled = true; });
+    showFeedback(mutation.type === 'edit' ? `Salvando ${mutation.action}…` : `Excluindo ${mutation.action}…`, 'loading');
+
+    try {
+        const date = getLocalDateString();
+        if (mutation.type === 'edit') {
+            await updatePoint(window.spreadsheetId, date, mutation.action, mutation.time);
         } else {
-            let total = voltaAlmoco - idaAlmoco;
-
-            if (total < 0) {
-                total += 24 * 60;
-            }
-
-            lunchElement.textContent = formatMinutes(total);
+            await deletePoint(window.spreadsheetId, date, mutation.action);
         }
+        pendingMutation = null;
+        closeEditForm();
+        showFeedback('Alteração salva com sucesso.', 'success');
+        await loadTodayStatus(window.spreadsheetId);
+    } catch (error) {
+        showFeedback(`${error.message} A alteração não foi confirmada.`, 'error');
+        const feedback = document.getElementById('feedback');
+        if (feedback) {
+            feedback.insertAdjacentHTML('beforeend', '<button type="button" class="btn-punch-edit" data-retry-mutation>Tentar novamente</button>');
+        }
+    } finally {
+        document.querySelectorAll('.timeline-controls button, #edit-point-form button').forEach(button => { button.disabled = false; });
     }
 }
 

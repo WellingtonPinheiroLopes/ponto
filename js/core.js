@@ -78,6 +78,68 @@ export function isWorkDay(dateStr, feriados = []) {
     return !feriados.includes(dateStr);
 }
 
+const PUNCH_ORDER = ['Entrada', 'Ida para o almoço', 'Volta do almoço', 'Saída'];
+
+export function validatePunchTimes(entries = {}, nowMinutes) {
+    const parsed = [];
+    for (const action of PUNCH_ORDER) {
+        const raw = entries[action];
+        if (raw === null || raw === undefined || raw === '') continue;
+        const minutes = timeToMinutes(raw);
+        if (minutes === null) return { valid: false, error: `Horário inválido para ${action}.` };
+        parsed.push({ action, minutes });
+    }
+
+    const first = parsed[0]?.minutes;
+    const currentDay = Number.isFinite(nowMinutes) ? ((nowMinutes % 1440) + 1440) % 1440 : null;
+    const wraps = first !== undefined && currentDay !== null && first > currentDay && parsed.some((item, index) => index > 0 && item.minutes < parsed[index - 1].minutes);
+    let previous = null;
+    for (const { action, minutes } of parsed) {
+        let value = minutes;
+        if (wraps && value < first) value += 1440;
+        if (previous !== null && (value <= previous || value - previous >= 720)) {
+            return { valid: false, error: `A ordem de ${action} não é coerente.` };
+        }
+        previous = value;
+    }
+
+    if (currentDay !== null && first !== undefined) {
+        const now = wraps ? currentDay + 1440 : currentDay;
+        if (!wraps && first > currentDay) {
+            return { valid: false, error: 'Entrada não pode ser um horário futuro.' };
+        }
+        for (const { action, minutes } of parsed) {
+            const value = wraps && minutes < first ? minutes + 1440 : minutes;
+            if (value > now) return { valid: false, error: `${action} não pode ser um horário futuro.` };
+        }
+    }
+    return { valid: true, error: '' };
+}
+
+export function calculateElapsed(entries = {}, nowMinutes) {
+    const first = timeToMinutes(entries.Entrada);
+    if (first === null) return { trabalhado: 0, intervaloAlmoco: null, situacao: 'Sem entrada' };
+    const absolute = (value, reference) => {
+        const minute = timeToMinutes(value);
+        if (minute === null) return null;
+        return minute < reference ? minute + 1440 : minute;
+    };
+    const start = first;
+    const lunchStart = absolute(entries['Ida para o almoço'], start);
+    const lunchEnd = lunchStart === null ? null : absolute(entries['Volta do almoço'], lunchStart);
+    const exit = absolute(entries.Saída, lunchEnd ?? start);
+    let end = exit;
+    if (end === null && Number.isFinite(nowMinutes)) {
+        let now = ((nowMinutes % 1440) + 1440) % 1440;
+        if (now < start) now += 1440;
+        end = now;
+    }
+    const workEnd = lunchStart ?? end;
+    const trabalhado = workEnd === null ? 0 : Math.max(0, workEnd - start);
+    const intervaloAlmoco = lunchStart !== null && lunchEnd !== null ? Math.max(0, lunchEnd - lunchStart) : null;
+    return { trabalhado, intervaloAlmoco, situacao: exit === null ? 'Incompleto' : 'Completo' };
+}
+
 export function calculateDaily(entries = {}, config = {}) {
     const entrada = entries.entrada ?? null;
     const saida = entries.saida ?? null;

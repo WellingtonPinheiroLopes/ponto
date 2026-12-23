@@ -140,6 +140,43 @@ export async function savePoint(
     return row;
 }
 
+const COLUMN_BY_ACTION = {
+    Entrada: 'C',
+    'Ida para o almoço': 'D',
+    'Volta do almoço': 'E',
+    Saída: 'F'
+};
+
+async function mutatePoint(spreadsheetId, date, action, value) {
+    const column = COLUMN_BY_ACTION[action];
+    if (!column) throw new Error('Tipo de ponto inválido.');
+
+    const rows = await getMonthData(spreadsheetId);
+    const matches = rows.slice(1)
+        .map((row, index) => ({ row, sheetRowNumber: index + 2 }))
+        .filter(item => item.row[0] === date);
+
+    if (matches.length !== 1) {
+        throw new Error(matches.length === 0
+            ? 'Não foi encontrada a linha deste dia na planilha.'
+            : 'Há mais de uma linha para este dia. A alteração foi cancelada para proteger os dados.');
+    }
+
+    const { row, sheetRowNumber } = matches[0];
+    await writeRange(spreadsheetId, `Pontos!${column}${sheetRowNumber}`, [[value]]);
+    const updated = [...row];
+    updated[column.charCodeAt(0) - 65] = value;
+    return updated;
+}
+
+export async function updatePoint(spreadsheetId, date, action, time) {
+    return mutatePoint(spreadsheetId, date, action, time);
+}
+
+export async function deletePoint(spreadsheetId, date, action) {
+    return mutatePoint(spreadsheetId, date, action, '');
+}
+
 export async function preparePointsSheet(spreadsheetId) {
     const headers = [[
         'Data',
