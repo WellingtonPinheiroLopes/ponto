@@ -17,6 +17,13 @@ describe('Conversão de Tempo', () => {
     expect(timeToMinutes(null)).toBe(null);
   });
 
+  it('deve rejeitar horários inválidos', () => {
+    expect(timeToMinutes('99:99')).toBe(null);
+    expect(timeToMinutes('08:60')).toBe(null);
+    expect(timeToMinutes('24:00')).toBe(null);
+    expect(timeToMinutes('abc')).toBe(null);
+  });
+
   it('deve converter minutos para HH:mm', () => {
     expect(minutesToTime(0)).toBe('00:00');
     expect(minutesToTime(510)).toBe('08:30');

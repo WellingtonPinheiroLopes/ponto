@@ -1,66 +1,114 @@
-/**
- * drive.js
- * Gerenciamento de arquivos no Google Drive (App Data Folder ou similar)
- */
 import { getAccessToken } from './auth.js';
+import { preparePointsSheet } from './sheets.js';
 
-const MIME_TYPE_SHEETS = 'application/vnd.google-apps.spreadsheet';
+const DRIVE_API = 'https://www.googleapis.com/drive/v3';
+const SHEETS_API =
+    'https://sheets.googleapis.com/v4/spreadsheets';
 
-async function fetchGoogleAPI(url, method = 'GET', body = null) {
-  const token = getAccessToken();
-  if (!token) throw new Error('Sem sessão ativa.');
+const SPREADSHEET_MIME =
+    'application/vnd.google-apps.spreadsheet';
 
-  const options = {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-  };
-  if (body) options.body = JSON.stringify(body);
+async function googleRequest(url, options = {}) {
+    const token = getAccessToken();
 
-  const response = await fetch(url, options);
-  if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error?.message || 'Erro na API Google');
-  }
-  return response.json();
+    if (!token) {
+        throw new Error('Sua sessão expirou. Faça login novamente.');
+    }
+
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            ...(options.headers || {})
+        }
+    });
+
+    const text = await response.text();
+    let data = {};
+
+    try {
+        data = text ? JSON.parse(text) : {};
+    } catch {
+        data = {};
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            data?.error?.message || 'Erro ao acessar os serviços do Google.'
+        );
+    }
+
+    return data;
 }
 
-/**
- * Localiza ou cria a planilha do mês atual
- */
 export async function getOrCreateMonthlySheet(yearMonth) {
-  const title = `Controle de Ponto - ${yearMonth}`;
+    const title = `Controle de Ponto - ${yearMonth}`;
 
-  // 1. Procura arquivo existente
-  const query = `name='${title}' and mimeType='${MIME_TYPE_SHEETS}' and trashed=false`;
-  const files = await fetchGoogleAPI(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}`);
+    const query = [
+        `name = '${escapeDriveQuery(title)}'`,
+        `mimeType = '${SPREADSHEET_MIME}'`,
+        'trashed = false'
+    ].join(' and ');
 
-  if (files.files && files.files.length > 0) {
-    return files.files[0].id;
-  }
+    const files = await googleRequest(
+        `${DRIVE_API}/files?q=${encodeURIComponent(query)}&fields=files(id,name)`
+    );
 
-  // 2. Cria se não existe
-  const meta = {
-    name: title,
-    mimeType: MIME_TYPE_SHEETS
-  };
-  const created = await fetchGoogleAPI('https://www.googleapis.com/drive/v3/files', 'POST', meta);
+    let spreadsheetId = files.files?.[0]?.id;
 
-  // 3. Inicializa abas (Pontos, Resumo, Config) - Precisa da Sheets API para isso
-  await initializeSheetStructure(created.id);
+    if (!spreadsheetId) {
+        const created = await googleRequest(`${DRIVE_API}/files`, {
+            method: 'POST',
+            body: JSON.stringify({
+                name: title,
+                mimeType: SPREADSHEET_MIME
+            })
+        });
 
-  return created.id;
+        spreadsheetId = created.id;
+    }
+
+    await ensureSheetTabs(spreadsheetId);
+    await preparePointsSheet(spreadsheetId);
+
+    return spreadsheetId;
 }
 
-async function initializeSheetStructure(spreadsheetId) {
-  const requests = {
-    requests: [
-      { addSheet: { properties: { title: 'Pontos' } } },
-      { addSheet: { properties: { title: 'Resumo' } } },
-      { addSheet: { properties: { title: 'Config' } } }
-    ]
-  };
-  await fetchGoogleAPI(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`, 'POST', requests);
+async function ensureSheetTabs(spreadsheetId) {
+    const spreadsheet = await googleRequest(
+        `${SHEETS_API}/${spreadsheetId}?fields=sheets.properties`
+    );
+
+    const existingNames = (spreadsheet.sheets || []).map(
+        sheet => sheet.properties?.title
+    );
+
+    const requiredNames = ['Pontos', 'Resumo', 'Config'];
+
+    const requests = requiredNames
+        .filter(name => !existingNames.includes(name))
+        .map(name => ({
+            addSheet: {
+                properties: {
+                    title: name
+                }
+            }
+        }));
+
+    if (!requests.length) {
+        return;
+    }
+
+    await googleRequest(
+        `${SHEETS_API}/${spreadsheetId}:batchUpdate`,
+        {
+            method: 'POST',
+            body: JSON.stringify({ requests })
+        }
+    );
+}
+
+function escapeDriveQuery(value) {
+    return String(value).replaceAll("'", "\\'");
 }

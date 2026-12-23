@@ -709,3 +709,48 @@ footer {
         transition: none !important;
     }
 }
+
+/*Additional */
+.feedback {
+    margin-top: 16px;
+}
+
+.toast-loading {
+    background: var(--warning-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--warning);
+}
+
+.saldo-positivo {
+    color: var(--success);
+    font-weight: 700;
+}
+
+.saldo-negativo {
+    color: var(--danger);
+    font-weight: 700;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.card p + p {
+    margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+    .table-responsive {
+        overflow-x: auto;
+    }
+
+    table {
+        min-width: 680px;
+    }
+
+    .reports-header {
+        align-items: flex-start;
+        gap: 12px;
+    }
+}

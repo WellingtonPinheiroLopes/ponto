@@ -1,80 +1,144 @@
-/**
- * main.js
- * Orquestração da sessão e timer de 10 minutos.
- */
-import { initAuth, login, logout } from './auth.js';
+import {
+    initAuth,
+    login,
+    logout
+} from './auth.js';
+
 import { renderApp } from './ui.js';
 
-let sessionTimer;
-const SESSION_TIMEOUT = 10 * 60 * 1000; // 10 minutos
+const SESSION_TIMEOUT = 10 * 60 * 1000;
+
+let sessionTimer = null;
 
 function resetSessionTimer() {
-  clearTimeout(sessionTimer);
-  sessionTimer = setTimeout(() => {
-    console.log('Sessão expirada por inatividade');
-    handleLogout();
-  }, SESSION_TIMEOUT);
+    if (!document.getElementById('app')) {
+        return;
+    }
+
+    clearTimeout(sessionTimer);
+
+    sessionTimer = setTimeout(() => {
+        performLogout(
+            'Sua sessão foi encerrada após 10 minutos sem interação.'
+        );
+    }, SESSION_TIMEOUT);
 }
 
-function handleLogout() {
-  logout(() => {
-    // Esconde app, mostra login
-    document.getElementById('app').style.display = 'none';
-    document.getElementById('logout-btn').style.display = 'none';
-    document.getElementById('login-screen').style.display = 'flex';
-    alert('Sessão encerrada.');
-  });
+function showAuthenticatedInterface() {
+    const loginScreen = document.getElementById('login-screen');
+    const app = document.getElementById('app');
+    const logoutButton = document.getElementById('logout-btn');
+
+    loginScreen.style.display = 'none';
+    app.style.display = 'block';
+    logoutButton.style.display = 'flex';
+
+    renderApp();
+    resetSessionTimer();
+}
+
+function showLoginInterface(message = '') {
+    const loginScreen = document.getElementById('login-screen');
+    const app = document.getElementById('app');
+    const logoutButton = document.getElementById('logout-btn');
+    const feedback = document.getElementById('login-feedback');
+
+    clearTimeout(sessionTimer);
+
+    app.style.display = 'none';
+    app.innerHTML = '';
+    logoutButton.style.display = 'none';
+    loginScreen.style.display = 'flex';
+
+    if (message && feedback) {
+        feedback.innerHTML = `
+            <div class="toast toast-success">
+                ${escapeHtml(message)}
+            </div>
+        `;
+    }
+}
+
+function performLogout(message = '') {
+    logout();
+    showLoginInterface(message);
 }
 
 function initTheme() {
-    const themeToggle = document.getElementById('theme-toggle');
-    const sunIcon = document.getElementById('theme-icon-sun');
-    const moonIcon = document.getElementById('theme-icon-moon');
-    const currentTheme = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const toggle = document.getElementById('theme-toggle');
+    const sun = document.getElementById('theme-icon-sun');
+    const moon = document.getElementById('theme-icon-moon');
 
-    document.documentElement.setAttribute('data-theme', currentTheme);
-    updateThemeIcons(currentTheme, sunIcon, moonIcon);
+    const savedTheme = localStorage.getItem('theme');
+    const systemTheme = window.matchMedia(
+        '(prefers-color-scheme: dark)'
+    ).matches
+        ? 'dark'
+        : 'light';
 
-    themeToggle.onclick = () => {
-        const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', theme);
-        localStorage.setItem('theme', theme);
-        updateThemeIcons(theme, sunIcon, moonIcon);
-    };
-}
+    const theme = savedTheme || systemTheme;
 
-function updateThemeIcons(theme, sunIcon, moonIcon) {
-    if (!sunIcon || !moonIcon) return;
-    if (theme === 'dark') {
-        sunIcon.style.display = 'block';
-        moonIcon.style.display = 'none';
-    } else {
-        sunIcon.style.display = 'none';
-        moonIcon.style.display = 'block';
+    setTheme(theme);
+
+    toggle.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        setTheme(current === 'dark' ? 'light' : 'dark');
+    });
+
+    function setTheme(value) {
+        document.documentElement.setAttribute('data-theme', value);
+        localStorage.setItem('theme', value);
+
+        sun.style.display = value === 'dark' ? 'block' : 'none';
+        moon.style.display = value === 'dark' ? 'none' : 'block';
     }
 }
 
-// Configuração inicial
-window.onload = () => {
-  initTheme();
-  initAuth(
-    (token) => {
-      // Sucesso no login
-      document.getElementById('login-screen').style.display = 'none';
-      document.getElementById('app').style.display = 'block';
-      document.getElementById('logout-btn').style.display = 'block';
-      renderApp();
-      resetSessionTimer();
-    },
-    () => {
-      // Logout
+function registerActivityListeners() {
+    const events = [
+        'click',
+        'keydown',
+        'pointerdown',
+        'touchstart'
+    ];
+
+    events.forEach(eventName => {
+        document.addEventListener(eventName, resetSessionTimer, {
+            passive: true
+        });
+    });
+}
+
+window.addEventListener('DOMContentLoaded', async () => {
+    initTheme();
+
+    document.getElementById('login-btn').addEventListener('click', login);
+
+    document.getElementById('logout-btn').addEventListener(
+        'click',
+        () => performLogout('Você saiu da sua conta.')
+    );
+
+    registerActivityListeners();
+
+    try {
+        await initAuth(showAuthenticatedInterface);
+    } catch (error) {
+        const feedback = document.getElementById('login-feedback');
+
+        feedback.innerHTML = `
+            <div class="toast toast-error">
+                ${escapeHtml(error.message)}
+            </div>
+        `;
     }
-  );
+});
 
-  document.getElementById('login-btn').onclick = login;
-  document.getElementById('logout-btn').onclick = handleLogout;
-
-  // Reseta timer em qualquer interação
-  document.addEventListener('click', resetSessionTimer);
-  document.addEventListener('keypress', resetSessionTimer);
-};
+function escapeHtml(value) {
+    return String(value)
+        .replaceAll('&', '&')
+        .replaceAll('<', '<')
+        .replaceAll('>', '>')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+}

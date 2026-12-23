@@ -1,99 +1,152 @@
 /**
- * Funções puras de cálculo para o Controle de Ponto.
- * Todas as durações e horários internos são tratados em minutos inteiros.
+ * Funções puras de cálculo do Controle de Ponto.
+ * As durações são armazenadas em minutos inteiros.
  */
 
-/**
- * Converte string "HH:mm" para minutos desde a meia-noite.
- */
 export function timeToMinutes(timeStr) {
-  if (!timeStr || typeof timeStr !== 'string') return null;
-  const [hrs, mins] = timeStr.split(':').map(Number);
-  if (isNaN(hrs) || isNaN(mins)) return null;
-  return hrs * 60 + mins;
+    if (!timeStr || typeof timeStr !== 'string') {
+        return null;
+    }
+
+    const value = timeStr.trim();
+    const match = /^(\d{1,2}):([0-5]\d)$/.exec(value);
+
+    if (!match) {
+        return null;
+    }
+
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+
+    if (hours < 0 || hours > 23) {
+        return null;
+    }
+
+    return hours * 60 + minutes;
 }
 
-/**
- * Converte minutos para string "HH:mm".
- */
 export function minutesToTime(totalMinutes) {
-  if (totalMinutes === null || totalMinutes === undefined) return '';
-  const isNegative = totalMinutes < 0;
-  const absMinutes = Math.abs(totalMinutes);
-  const hrs = Math.floor(absMinutes / 60);
-  const mins = absMinutes % 60;
-  const sign = isNegative ? '-' : '';
-  return `${sign}${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    if (totalMinutes === null || totalMinutes === undefined) {
+        return '';
+    }
+
+    const numericValue = Number(totalMinutes);
+
+    if (!Number.isFinite(numericValue)) {
+        return '';
+    }
+
+    const isNegative = numericValue < 0;
+    const absoluteValue = Math.abs(Math.trunc(numericValue));
+    const hours = Math.floor(absoluteValue / 60);
+    const minutes = absoluteValue % 60;
+    const sign = isNegative ? '-' : '';
+
+    return `${sign}${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
 
-/**
- * Retorna a configuração vigente para uma determinada data.
- * configHistory: array de { dataEfetiva: 'YYYY-MM-DD', jornada: min, almoco: min }
- */
-export function getEffectiveConfig(dateStr, configHistory) {
-  // Ordena por data decrescente para pegar a mais recente que seja <= dateStr
-  const sorted = [...configHistory].sort((a, b) => b.dataEfetiva.localeCompare(a.dataEfetiva));
-  const effective = sorted.find(c => c.dataEfetiva <= dateStr);
-  return effective || configHistory[0]; // Fallback para a primeira se nenhuma bater
+export function getEffectiveConfig(dateStr, configHistory = []) {
+    if (!Array.isArray(configHistory) || configHistory.length === 0) {
+        return null;
+    }
+
+    const validHistory = configHistory
+        .filter(item => item && item.dataEfetiva)
+        .sort((a, b) =>
+            String(b.dataEfetiva).localeCompare(String(a.dataEfetiva))
+        );
+
+    return (
+        validHistory.find(
+            item => String(item.dataEfetiva) <= String(dateStr)
+        ) || validHistory[validHistory.length - 1]
+    );
 }
 
-/**
- * Verifica se uma data é dia útil (Seg-Sex e não feriado).
- * feriados: array de strings 'YYYY-MM-DD'
- */
 export function isWorkDay(dateStr, feriados = []) {
-  const date = new Date(dateStr + 'T12:00:00'); // Meio dia para evitar problemas de fuso
-  const dayOfWeek = date.getDay(); // 0 = Domingo, 6 = Sábado
-  if (dayOfWeek === 0 || dayOfWeek === 6) return false;
-  return !feriados.includes(dateStr);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        return false;
+    }
+
+    const date = new Date(`${dateStr}T12:00:00-03:00`);
+    const dayOfWeek = date.getDay();
+
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
+        return false;
+    }
+
+    return !feriados.includes(dateStr);
 }
 
-/**
- * Calcula os totais de um dia.
- * @param {Object} entries - { entrada, idaAlmoco, voltaAlmoco, saida } (strings HH:mm ou null)
- * @param {Object} config - { jornada, almoco } (minutos)
- * @returns {Object} { trabalhado, saldo, situacao } (minutos)
- */
-export function calculateDaily(entries, config) {
-  const { entrada, saida } = entries;
-  const { jornada, almoco } = config;
+export function calculateDaily(entries = {}, config = {}) {
+    const entrada = entries.entrada ?? null;
+    const saida = entries.saida ?? null;
 
-  const eMin = timeToMinutes(entrada);
-  const sMin = timeToMinutes(saida);
+    const jornada = Number.isFinite(Number(config.jornada))
+        ? Number(config.jornada)
+        : 0;
 
-  if (eMin === null) {
-    return { trabalhado: 0, saldo: -jornada, situacao: 'Falta' };
-  }
+    const almoco = Number.isFinite(Number(config.almoco))
+        ? Number(config.almoco)
+        : 0;
 
-  if (sMin === null) {
-    return { trabalhado: 0, saldo: 0, situacao: 'Incompleto' };
-  }
+    const entradaMinutos = timeToMinutes(entrada);
+    const saidaMinutos = timeToMinutes(saida);
 
-  // Suporte a jornada que vira a meia-noite
-  let totalIntervalo = sMin - eMin;
-  if (totalIntervalo < 0) {
-    totalIntervalo += 24 * 60;
-  }
+    if (entradaMinutos === null) {
+        return {
+            trabalhado: 0,
+            saldo: -jornada,
+            situacao: 'Falta'
+        };
+    }
 
-  const trabalhado = totalIntervalo - almoco;
-  const saldo = trabalhado - jornada;
+    if (saidaMinutos === null) {
+        return {
+            trabalhado: 0,
+            saldo: 0,
+            situacao: 'Incompleto'
+        };
+    }
 
-  let situacao = 'OK';
-  if (trabalhado < 0) {
-    situacao = 'Erro: Almoço > Intervalo';
-  }
+    let intervaloTotal = saidaMinutos - entradaMinutos;
 
-  return { trabalhado, saldo, situacao };
+    if (intervaloTotal < 0) {
+        intervaloTotal += 24 * 60;
+    }
+
+    const trabalhado = intervaloTotal - almoco;
+    const saldo = trabalhado - jornada;
+
+    let situacao = 'OK';
+
+    if (trabalhado < 0) {
+        situacao = 'Erro: almoço maior que intervalo';
+    }
+
+    return {
+        trabalhado,
+        saldo,
+        situacao
+    };
 }
 
-/**
- * Formata minutos para exibição amigável (ex: "8h 24m" ou "-0h 15m")
- */
 export function formatDuration(totalMinutes) {
-  const isNegative = totalMinutes < 0;
-  const absMinutes = Math.abs(totalMinutes);
-  const hrs = Math.floor(absMinutes / 60);
-  const mins = absMinutes % 60;
-  const sign = isNegative ? '-' : '';
-  return `${sign}${hrs}h ${String(mins).padStart(2, '0')}m`;
+    if (totalMinutes === null || totalMinutes === undefined) {
+        return '';
+    }
+
+    const numericValue = Number(totalMinutes);
+
+    if (!Number.isFinite(numericValue)) {
+        return '';
+    }
+
+    const isNegative = numericValue < 0;
+    const absoluteValue = Math.abs(Math.trunc(numericValue));
+    const hours = Math.floor(absoluteValue / 60);
+    const minutes = absoluteValue % 60;
+    const sign = isNegative ? '-' : '';
+
+    return `${sign}${hours}h ${String(minutes).padStart(2, '0')}m`;
 }
