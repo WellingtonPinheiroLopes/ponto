@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="Meu Ponto: registre entrada, almoço e saída com seus dados salvos na sua conta Google.">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="color-scheme" content="light dark">
+    <meta name="format-detection" content="telephone=no">
+    <title>Meu Ponto | Controle de Ponto</title>
+
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232563eb'/%3E%3Ccircle cx='12' cy='12' r='7' fill='none' stroke='white' stroke-width='2'/%3E%3Cpath d='M12 8v4l3 2' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./css/styles.css">
+
+    <!-- Biblioteca oficial do Google Identity Services -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
+
+    <div class="container">
+        <header class="app-header">
+            <a href="./" class="brand" aria-label="Meu Ponto, página inicial">
+                <span class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                        <path d="M12 1a11 11 0 1 0 11 11A11 11 0 0 0 12 1Zm0 20a9 9 0 1 1 9-9 9 9 0 0 1-9 9Zm1-9.41V6h-2v6a1 1 0 0 0 .29.71l4 4 1.42-1.42Z"/>
+                    </svg>
+                </span>
+                <span class="brand-name">Meu Ponto</span>
+            </a>
+
+            <div class="header-actions">
+                <button id="theme-toggle" class="icon-btn" type="button" aria-label="Alternar entre tema claro e escuro" title="Alternar tema">
+                    <svg id="theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false" style="display:none;">
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+                    </svg>
+                    <svg id="theme-icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                    </svg>
+                </button>
+
+                <button id="logout-btn" class="btn-logout" type="button" style="display:none;">Sair</button>
+            </div>
+        </header>
+
+        <main id="main-content">
+            <!-- TELA 1: LOGIN (visível antes da autenticação) -->
+            <section id="login-screen" class="login-container" aria-labelledby="login-title">
+                <div class="login-logo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                        <path d="M12 1a11 11 0 1 0 11 11A11 11 0 0 0 12 1Zm0 20a9 9 0 1 1 9-9 9 9 0 0 1-9 9Zm1-9.41V6h-2v6a1 1 0 0 0 .29.71l4 4 1.42-1.42Z"/>
+                    </svg>
+                </div>
+
+                <div class="login-badge">Controle de ponto pessoal</div>
+
+                <h1 id="login-title" class="login-title">Meu Ponto</h1>
+
+                <p class="login-subtitle">
+                    Registre sua jornada de trabalho com um toque, direto do celular ou do computador.
+                    Seus dados são salvos na sua própria planilha do Google Drive.
+                </p>
+
+                <button id="login-btn" class="google-btn" type="button" aria-describedby="login-privacy">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path fill="#4285F4" d="M21.35 12.27c0-.79-.07-1.55-.23-2.27H12v4.3h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.18 2.91-7.42Z"/>
+                        <path fill="#34A853" d="M12 21.5c2.63 0 4.84-.87 6.45-2.36l-3.14-2.45c-.87.58-1.98.93-3.31.93-2.54 0-4.7-1.72-5.47-4.03H3.28v2.53A9.75 9.75 0 0 0 12 21.5Z"/>
+                        <path fill="#FBBC05" d="M6.53 13.59A5.86 5.86 0 0 1 6.22 12c0-.55.11-1.09.31-1.59V7.88H3.28A9.73 9.73 0 0 0 2.25 12c0 1.57.38 3.05 1.03 4.12l3.25-2.53Z"/>
+                        <path fill="#EA4335" d="M12 6.38c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.84 3.36 14.63 2.5 12 2.5a9.75 9.75 0 0 0-8.72 5.38l3.25 2.53C7.3 8.1 9.46 6.38 12 6.38Z"/>
+                    </svg>
+                    <span>Entrar com Google</span>
+                </button>
+
+                <p id="login-privacy" class="privacy-note">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <rect x="3" y="11" width="18" height="11" rx="2"/>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                    <span>Seus registros ficam na sua conta Google Drive. A sessão expira após 10 minutos sem interação.</span>
+                </p>
+
+                <div id="login-feedback" role="status" aria-live="polite"></div>
+            </section>
+
+            <!-- TELA 2: BATER PONTO (preenchida por js/ui.js após o login) -->
+            <section id="app" class="app-screen" style="display:none;"></section>
+        </main>
+
+        <footer>
+            <p>Meu Ponto · Seus dados, na sua conta</p>
+        </footer>
+    </div>
+
+    <!--
+        Marcador da tela principal. js/ui.js clona este conteúdo ao abrir a sessão,
+        evitando duplicar o mesmo HTML em dois lugares.
+    -->
+    <template id="app-template">
+        <div class="welcome-header">
+            <span class="greeting-text" id="greeting-text">Bem-vindo(a)</span>
+            <div class="date-display" id="date-display"></div>
+        </div>
+
+        <div class="hero-card">
+            <div class="clock-container">
+                <div id="live-clock" class="live-clock" aria-hidden="true">--:--:--</div>
+                <div id="status" class="status-badge status-loading" role="status">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span>Conectando ao Google Sheets…</span>
+                </div>
+            </div>
+
+            <div id="main-action-section" class="main-action-section">
+                <button id="btn-primary-action" class="btn-punch-main" type="button" disabled>Carregando…</button>
+            </div>
+
+            <div class="actions-grid" role="group" aria-label="Registrar ponto">
+                <button class="btn-action" type="button" data-action="Entrada">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
+                    <span>Entrada</span>
+                </button>
+                <button class="btn-action" type="button" data-action="Ida para o almoço">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg>
+                    <span>Ida almoço</span>
+                </button>
+                <button class="btn-action" type="button" data-action="Volta do almoço">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9v-2H9a6 6 0 1 1 6-6v1.26l2.15-2.15L18 10z"/></svg>
+                    <span>Volta almoço</span>
+                </button>
+                <button class="btn-action" type="button" data-action="Saída">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.1 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+                    <span>Saída</span>
+                </button>
+            </div>
+
+            <div class="section-title">
+                <span>Linha do tempo de hoje</span>
+            </div>
+
+            <div id="today-timeline" class="timeline">
+                <div class="timeline-item" data-type="Entrada">
+                    <div class="timeline-label">
+                        <span class="timeline-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
+                        </span>
+                        <span>Entrada</span>
+                    </div>
+                    <span id="time-entrada" class="timeline-time">--:--</span>
+                </div>
+                <div class="timeline-item" data-type="Ida para o almoço">
+                    <div class="timeline-label">
+                        <span class="timeline-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg>
+                        </span>
+                        <span>Ida para o almoço</span>
+                    </div>
+                    <span id="time-ida-almoco" class="timeline-time">--:--</span>
+                </div>
+                <div class="timeline-item" data-type="Volta do almoço">
+                    <div class="timeline-label">
+                        <span class="timeline-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9v-2H9a6 6 0 1 1 6-6v1.26l2.15-2.15L18 10z"/></svg>
+                        </span>
+                        <span>Volta do almoço</span>
+                    </div>
+                    <span id="time-volta-almoco" class="timeline-time">--:--</span>
+                </div>
+                <div class="timeline-item" data-type="Saída">
+                    <div class="timeline-label">
+                        <span class="timeline-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false"><path d="M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.1 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+                        </span>
+                        <span>Saída</span>
+                    </div>
+                    <span id="time-saida" class="timeline-time">--:--</span>
+                </div>
+            </div>
+
+            <div class="stats-row">
+                <div class="stat">
+                    <span class="stat-label">No trabalho</span>
+                    <span class="stat-value" id="stat-elapsed">--</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Intervalo de almoço</span>
+                    <span class="stat-value" id="stat-lunch">--</span>
+                </div>
+            </div>
+        </div>
+
+        <button type="button" id="btn-relatorio-banner" class="reports-banner">
+            <span class="reports-banner-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+            </span>
+            <span class="reports-banner-content">
+                <span class="reports-banner-title">Relatórios e resumo mensal</span>
+                <span class="reports-banner-subtitle">Consulte suas horas e seu saldo</span>
+            </span>
+            <svg class="reports-banner-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
+                <polyline points="9 18 15 12 9 6"/>
+            </svg>
+        </button>
+
+        <div id="feedback" aria-live="polite"></div>
+    </template>
+
+    <noscript>
+        <div class="container">
+            <div class="toast toast-error">O Meu Ponto precisa de JavaScript ativado para funcionar.</div>
+        </div>
+    </noscript>
+
+    <script type="module" src="./js/main.js"></script>
+
+  <script type="module" src="/_check/report-harness.js"></script>
+</body>
+</html>

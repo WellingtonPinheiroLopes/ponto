@@ -95,8 +95,9 @@ export function logout() {
     const tokenToRevoke = accessToken;
 
     accessToken = null;
-    tokenClient = null;
 
+    // O tokenClient é mantido: sem ele o botão "Entrar com Google"
+    // ficaria inerte após sair ou após o fim da sessão de 10 minutos.
     if (
         tokenToRevoke &&
         window.google &&
@@ -132,9 +133,9 @@ function showLoginError(message) {
 
 function escapeHtml(value) {
     return String(value)
-        .replaceAll('&', '&')
-        .replaceAll('<', '<')
-        .replaceAll('>', '>')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
         .replaceAll('"', '&quot;')
         .replaceAll("'", '&#039;');
 }

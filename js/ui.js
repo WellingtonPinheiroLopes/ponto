@@ -7,6 +7,7 @@ import {
 import { renderReports } from './reports.js';
 
 let clockInterval = null;
+let currentTimes = {};
 
 const ACTIONS = [
     'Entrada',
@@ -20,77 +21,25 @@ export function renderApp() {
 
     if (clockInterval) {
         clearInterval(clockInterval);
+        clockInterval = null;
     }
 
-    app.innerHTML = `
-        <div class="welcome-header">
-            <span class="greeting-text">${getGreeting()}</span>
-            <div class="date-display" id="date-display"></div>
-        </div>
+    // A planilha anterior pertence à sessão encerrada; será recarregada.
+    window.spreadsheetId = null;
 
-        <div class="hero-card">
-            <div class="clock-container">
-                <div id="live-clock" class="live-clock">--:--:--</div>
+    const template = document.getElementById('app-template');
 
-                <div id="status" class="status-badge status-loading">
-                    <span class="status-dot"></span>
-                    <span>Conectando ao Google Sheets...</span>
-                </div>
-            </div>
+    currentTimes = {};
 
-            <div id="main-action-section" class="main-action-section">
-                <button id="btn-primary-action" class="btn-punch-main" type="button">
-                    Carregando...
-                </button>
-            </div>
+    if (template) {
+        app.replaceChildren(template.content.cloneNode(true));
+    }
 
-            <div class="actions-grid">
-                ${ACTIONS.map(action => `
-                    <button
-                        class="btn-action"
-                        type="button"
-                        data-action="${escapeHtml(action)}">
-                        <span>${escapeHtml(action)}</span>
-                    </button>
-                `).join('')}
-            </div>
+    const greeting = document.getElementById('greeting-text');
 
-            <div class="section-title">
-                <span>Linha do tempo de hoje</span>
-            </div>
-
-            <div id="today-timeline" class="timeline">
-                ${ACTIONS.map(action => `
-                    <div
-                        class="timeline-item"
-                        data-type="${escapeHtml(action)}">
-                        <div class="timeline-label">
-                            <span>${escapeHtml(action)}</span>
-                        </div>
-                        <span
-                            id="${getTimeElementId(action)}"
-                            class="timeline-time">--:--</span>
-                    </div>
-                `).join('')}
-            </div>
-        </div>
-
-        <a href="#" id="btn-relatorio-banner" class="reports-banner">
-            <div class="reports-banner-content">
-                <div>
-                    <div style="font-weight:700;">
-                        Relatórios e resumo mensal
-                    </div>
-                    <div style="font-size:.8125rem;color:var(--text-secondary);">
-                        Consulte suas horas e seu saldo
-                    </div>
-                </div>
-            </div>
-            <span aria-hidden="true">→</span>
-        </a>
-
-        <div id="feedback"></div>
-    `;
+    if (greeting) {
+        greeting.textContent = getGreeting();
+    }
 
     updateDateAndClock();
 
@@ -98,15 +47,18 @@ export function renderApp() {
 
     document.getElementById('btn-relatorio-banner').addEventListener(
         'click',
-        async event => {
-            event.preventDefault();
-
+        async () => {
             if (!window.spreadsheetId) {
                 showFeedback(
-                    'A planilha ainda está carregando.',
+                    'A planilha ainda está carregando. Aguarde um instante.',
                     'error'
                 );
                 return;
+            }
+
+            if (clockInterval) {
+                clearInterval(clockInterval);
+                clockInterval = null;
             }
 
             await renderReports(window.spreadsheetId);
@@ -139,19 +91,11 @@ async function initializeSpreadsheet() {
 
         window.spreadsheetId = spreadsheetId;
 
-        status.className = 'status-badge status-ready';
-        status.innerHTML = `
-            <span class="status-dot"></span>
-            <span>Pronto para registrar</span>
-        `;
+        setStatus('ready', 'Pronto para registrar');
 
         await loadTodayStatus(spreadsheetId);
     } catch (error) {
-        status.className = 'status-badge status-error';
-        status.innerHTML = `
-            <span class="status-dot"></span>
-            <span>${escapeHtml(error.message)}</span>
-        `;
+        setStatus('error', error.message);
     }
 }
 
@@ -170,12 +114,23 @@ async function loadTodayStatus(spreadsheetId) {
         Saída: row?.[5] || ''
     };
 
+    currentTimes = times;
+
     updateTimeline(times);
     updatePrimaryAction(times);
+    updateStats(times);
 }
 
 async function handleAction(action) {
     if (!ACTIONS.includes(action)) {
+        return;
+    }
+
+    if (!window.spreadsheetId) {
+        showFeedback(
+            'A planilha ainda está carregando. Aguarde um instante.',
+            'error'
+        );
         return;
     }
 
@@ -192,10 +147,7 @@ async function handleAction(action) {
     const time = getLocalTimeString();
     const timestamp = now.toISOString();
 
-    showFeedback(
-        `Salvando ${action} registrada às ${time}...`,
-        'loading'
-    );
+    showFeedback(`Salvando ${action} às ${time}…`, 'loading');
 
     try {
         await savePoint(
@@ -231,15 +183,14 @@ function updateTimeline(times) {
             getTimeElementId(action)
         );
 
+        if (!item || !timeElement) {
+            return;
+        }
+
         const value = times[action];
 
-        if (value) {
-            item.classList.add('filled');
-            timeElement.textContent = value;
-        } else {
-            item.classList.remove('filled');
-            timeElement.textContent = '--:--';
-        }
+        item.classList.toggle('filled', Boolean(value));
+        timeElement.textContent = value || '--:--';
     });
 }
 
@@ -247,6 +198,7 @@ function updatePrimaryAction(times) {
     const section = document.getElementById('main-action-section');
     const button = document.getElementById('btn-primary-action');
 
+    // Próxima batida: a primeira ainda não registrada, respeitando a ordem.
     const nextAction = ACTIONS.find(action => !times[action]);
 
     if (!nextAction) {
@@ -255,6 +207,7 @@ function updatePrimaryAction(times) {
     }
 
     section.style.display = 'block';
+    button.disabled = false;
     button.textContent = `Registrar ${nextAction}`;
     button.onclick = () => handleAction(nextAction);
 
@@ -266,6 +219,47 @@ function updatePrimaryAction(times) {
     });
 }
 
+function updateStats(times) {
+    const elapsedElement = document.getElementById('stat-elapsed');
+    const lunchElement = document.getElementById('stat-lunch');
+
+    const entrada = timeToMinutes(times.Entrada);
+    const saida = timeToMinutes(times.Saída);
+    const idaAlmoco = timeToMinutes(times['Ida para o almoço']);
+    const voltaAlmoco = timeToMinutes(times['Volta do almoço']);
+
+    if (elapsedElement) {
+        if (entrada === null) {
+            elapsedElement.textContent = '--';
+        } else {
+            const end = saida ?? nowInMinutes();
+            let total = end - entrada;
+
+            if (total < 0) {
+                total += 24 * 60; // expediente que cruza a meia-noite
+            }
+
+            elapsedElement.textContent = formatMinutes(total);
+        }
+    }
+
+    if (lunchElement) {
+        if (idaAlmoco === null) {
+            lunchElement.textContent = '--';
+        } else if (voltaAlmoco === null) {
+            lunchElement.textContent = 'Em andamento…';
+        } else {
+            let total = voltaAlmoco - idaAlmoco;
+
+            if (total < 0) {
+                total += 24 * 60;
+            }
+
+            lunchElement.textContent = formatMinutes(total);
+        }
+    }
+}
+
 function updateDateAndClock() {
     const now = new Date();
 
@@ -273,17 +267,40 @@ function updateDateAndClock() {
     const clockElement = document.getElementById('live-clock');
 
     if (dateElement) {
-        dateElement.textContent = now.toLocaleDateString('pt-BR', {
+        const dateText = now.toLocaleDateString('pt-BR', {
             weekday: 'long',
             day: 'numeric',
             month: 'long',
             year: 'numeric'
         });
+
+        // Só a primeira letra em maiúscula: "Quarta-feira, 23 de dezembro de 2026".
+        dateElement.textContent =
+            dateText.charAt(0).toUpperCase() + dateText.slice(1);
     }
 
     if (clockElement) {
         clockElement.textContent = now.toLocaleTimeString('pt-BR');
     }
+
+    // Mantém o "No trabalho" andando enquanto o dia está aberto.
+    if (currentTimes.Entrada && !currentTimes.Saída) {
+        updateStats(currentTimes);
+    }
+}
+
+function setStatus(kind, message) {
+    const status = document.getElementById('status');
+
+    if (!status) {
+        return;
+    }
+
+    status.className = `status-badge status-${kind}`;
+    status.innerHTML = `
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>${escapeHtml(message)}</span>
+    `;
 }
 
 function getGreeting() {
@@ -318,6 +335,30 @@ function getLocalTimeString() {
     });
 }
 
+function nowInMinutes() {
+    const now = new Date();
+
+    return now.getHours() * 60 + now.getMinutes();
+}
+
+function timeToMinutes(value) {
+    const match = /^(\d{1,2}):([0-5]\d)$/.exec(String(value || '').trim());
+
+    if (!match) {
+        return null;
+    }
+
+    return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function formatMinutes(totalMinutes) {
+    const absolute = Math.abs(Math.trunc(totalMinutes));
+    const hours = Math.floor(absolute / 60);
+    const minutes = absolute % 60;
+
+    return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+}
+
 function getTimeElementId(action) {
     const ids = {
         Entrada: 'time-entrada',
@@ -336,18 +377,21 @@ function showFeedback(message, type) {
         return;
     }
 
+    const icon = type === 'success' ? '✓' : type === 'error' ? '!' : '…';
+
     element.innerHTML = `
-        <div class="toast toast-${type === 'error' ? 'error' : 'success'}">
-            ${escapeHtml(message)}
+        <div class="toast toast-${type}" role="${type === 'error' ? 'alert' : 'status'}">
+            <span class="toast-icon" aria-hidden="true">${icon}</span>
+            <span>${escapeHtml(message)}</span>
         </div>
     `;
 }
 
 function escapeHtml(value) {
     return String(value)
-        .replaceAll('&', '&')
-        .replaceAll('<', '<')
-        .replaceAll('>', '>')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
         .replaceAll('"', '&quot;')
         .replaceAll("'", '&#039;');
 }

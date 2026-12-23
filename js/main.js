@@ -1,7 +1,8 @@
 import {
     initAuth,
     login,
-    logout
+    logout,
+    hasActiveSession
 } from './auth.js';
 
 import { renderApp } from './ui.js';
@@ -11,7 +12,9 @@ const SESSION_TIMEOUT = 10 * 60 * 1000;
 let sessionTimer = null;
 
 function resetSessionTimer() {
-    if (!document.getElementById('app')) {
+    // Só conta inatividade enquanto houver uma sessão autenticada.
+    if (!hasActiveSession()) {
+        clearTimeout(sessionTimer);
         return;
     }
 
@@ -19,7 +22,8 @@ function resetSessionTimer() {
 
     sessionTimer = setTimeout(() => {
         performLogout(
-            'Sua sessão foi encerrada após 10 minutos sem interação.'
+            'Sua sessão foi encerrada após 10 minutos sem interação. Entre novamente para continuar.',
+            'warning'
         );
     }, SESSION_TIMEOUT);
 }
@@ -37,7 +41,7 @@ function showAuthenticatedInterface() {
     resetSessionTimer();
 }
 
-function showLoginInterface(message = '') {
+function showLoginInterface(message = '', type = 'success') {
     const loginScreen = document.getElementById('login-screen');
     const app = document.getElementById('app');
     const logoutButton = document.getElementById('logout-btn');
@@ -50,18 +54,16 @@ function showLoginInterface(message = '') {
     logoutButton.style.display = 'none';
     loginScreen.style.display = 'flex';
 
-    if (message && feedback) {
-        feedback.innerHTML = `
-            <div class="toast toast-success">
-                ${escapeHtml(message)}
-            </div>
-        `;
+    if (feedback) {
+        feedback.innerHTML = message
+            ? `<div class="toast toast-${type}">${escapeHtml(message)}</div>`
+            : '';
     }
 }
 
-function performLogout(message = '') {
+function performLogout(message = '', type = 'success') {
     logout();
-    showLoginInterface(message);
+    showLoginInterface(message, type);
 }
 
 function initTheme() {
@@ -76,9 +78,7 @@ function initTheme() {
         ? 'dark'
         : 'light';
 
-    const theme = savedTheme || systemTheme;
-
-    setTheme(theme);
+    setTheme(savedTheme || systemTheme);
 
     toggle.addEventListener('click', () => {
         const current = document.documentElement.getAttribute('data-theme');
@@ -89,6 +89,7 @@ function initTheme() {
         document.documentElement.setAttribute('data-theme', value);
         localStorage.setItem('theme', value);
 
+        // Ícone mostra a ação disponível: sol no tema escuro, lua no claro.
         sun.style.display = value === 'dark' ? 'block' : 'none';
         moon.style.display = value === 'dark' ? 'none' : 'block';
     }
@@ -104,7 +105,7 @@ function registerActivityListeners() {
 
     events.forEach(eventName => {
         document.addEventListener(eventName, resetSessionTimer, {
-            passive: true
+            passive: eventName !== 'keydown'
         });
     });
 }
@@ -136,9 +137,9 @@ window.addEventListener('DOMContentLoaded', async () => {
 
 function escapeHtml(value) {
     return String(value)
-        .replaceAll('&', '&')
-        .replaceAll('<', '<')
-        .replaceAll('>', '>')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
         .replaceAll('"', '&quot;')
         .replaceAll("'", '&#039;');
 }
