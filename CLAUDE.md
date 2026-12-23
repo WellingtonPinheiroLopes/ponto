@@ -99,3 +99,12 @@ O HTML dos relatórios faz parte do site e é renderizado pelo próprio frontend
 - Validar layout em largura móvel e desktop, navegação por teclado, estados vazios e mensagens de falha.
 - Antes de concluir, executar testes disponíveis, revisar o site no navegador e fornecer instruções em português para configuração Google e publicação no GitHub Pages.
 - Não inventar que OAuth ou chamadas à API foram testadas sem credenciais. Indicar claramente o que foi validado localmente e o que exige configuração da conta do usuário.
+
+# Fluxo obrigatório de trabalho
+- Antes de alterar código: use as skills do Superpowers (brainstorming e plano) e leia os arquivos relevantes.
+- Ao corrigir bugs: use a skill de depuração sistemática e ache a causa antes de mudar o código.
+- Antes de dizer que terminou: rode testes/verificações do projeto e faça revisão do diff.
+- Ao final de qualquer mudança em login, OAuth ou dados: rode a revisão de segurança do plugin Claude Security.
+- Nunca colocar senhas, client secrets ou tokens no código.
+- Textos da interface sempre em português do Brasil.
+- Respostas curtas e diretas.
