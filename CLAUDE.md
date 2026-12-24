@@ -107,4 +107,4 @@ O HTML dos relatórios faz parte do site e é renderizado pelo próprio frontend
 - Ao final de qualquer mudança em login, OAuth ou dados: rode a revisão de segurança do plugin Claude Security.
 - Nunca colocar senhas, client secrets ou tokens no código.
 - Textos da interface sempre em português do Brasil.
-- Respostas curtas e diretas.
+- Respostas curtas e diretas..
