@@ -14,6 +14,7 @@ import {
 } from './ponto-store.js';
 import { calculateElapsed } from './core.js';
 import { renderReports } from './reports.js';
+import { mountEditPointsScreen } from './edit-points.js';
 
 let clockInterval = null;
 let currentTimes = {};
@@ -76,6 +77,14 @@ export function renderApp() {
     updateDateAndClock();
 
     clockInterval = setInterval(updateDateAndClock, 1000);
+
+    document.getElementById('btn-edit-points').addEventListener('click', async () => {
+        if (clockInterval) {
+            clearInterval(clockInterval);
+            clockInterval = null;
+        }
+        await mountEditPointsScreen(app, renderApp);
+    });
 
     document.getElementById('btn-relatorio-banner').addEventListener(
         'click',
