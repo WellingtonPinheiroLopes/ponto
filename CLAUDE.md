@@ -108,3 +108,4 @@ O HTML dos relatórios faz parte do site e é renderizado pelo próprio frontend
 - Nunca colocar senhas, client secrets ou tokens no código.
 - Textos da interface sempre em português do Brasil.
 - Respostas curtas e diretas.
+-.
