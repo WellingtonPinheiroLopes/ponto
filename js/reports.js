@@ -10,6 +10,7 @@ import {
     isWorkDay
 } from './core.js';
 import { renderApp } from './ui.js';
+import { mapPointRow } from './report-mapping.js';
 
 const DEFAULT_CONFIG = { jornada: 504, almoco: 60 };
 
@@ -43,7 +44,7 @@ export async function renderReports(spreadsheetId) {
     document.getElementById('btn-print').addEventListener('click', () => window.print());
 
     try {
-        const rows = await readRange(spreadsheetId, 'Pontos!A2:E');
+        const rows = await readRange(spreadsheetId, 'Pontos!A2:F');
 
         if (!rows || rows.length === 0) {
             document.getElementById('report-content').innerHTML =
@@ -56,15 +57,16 @@ export async function renderReports(spreadsheetId) {
 
         const records = rows
             .map(row => {
-                const [data, , entrada, idaAlmoco, saida] = row;
+                const record = mapPointRow(row);
+                const { data, entrada, idaAlmoco, voltaAlmoco, saida } = record;
 
                 if (!data) {
                     return null;
                 }
 
-                const stats = calculateDaily({ entrada, saida }, config);
+                const stats = calculateDaily({ entrada: entrada || null, saida: saida || null }, config);
 
-                return { data, entrada, idaAlmoco, saida, ...stats };
+                return { data, entrada, idaAlmoco, voltaAlmoco, saida, ...stats };
             })
             .filter(Boolean)
             .sort((a, b) => a.data.localeCompare(b.data));

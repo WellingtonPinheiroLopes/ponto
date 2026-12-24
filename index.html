@@ -135,7 +135,8 @@
             </div>
 
             <div class="section-title">
-                <span>Linha do tempo de hoje</span>
+                <span id="timeline-title">Linha do tempo de hoje</span>
+                <button type="button" id="btn-back-today" class="btn-back-today" hidden>Voltar para hoje</button>
             </div>
 
             <div id="today-timeline" class="timeline">
@@ -146,7 +147,7 @@
                         </span>
                         <span>Entrada</span>
                     </div>
-                    <span id="time-entrada" class="timeline-time">--:--</span>
+                    <div class="timeline-record"><span id="time-entrada" class="timeline-time">--:--</span><div class="timeline-controls" id="controls-entrada"></div></div>
                 </div>
                 <div class="timeline-item" data-type="Ida para o almoço">
                     <div class="timeline-label">
@@ -155,7 +156,7 @@
                         </span>
                         <span>Ida para o almoço</span>
                     </div>
-                    <span id="time-ida-almoco" class="timeline-time">--:--</span>
+                    <div class="timeline-record"><span id="time-ida-almoco" class="timeline-time">--:--</span><div class="timeline-controls" id="controls-ida-almoco"></div></div>
                 </div>
                 <div class="timeline-item" data-type="Volta do almoço">
                     <div class="timeline-label">
@@ -164,7 +165,7 @@
                         </span>
                         <span>Volta do almoço</span>
                     </div>
-                    <span id="time-volta-almoco" class="timeline-time">--:--</span>
+                    <div class="timeline-record"><span id="time-volta-almoco" class="timeline-time">--:--</span><div class="timeline-controls" id="controls-volta-almoco"></div></div>
                 </div>
                 <div class="timeline-item" data-type="Saída">
                     <div class="timeline-label">
@@ -173,7 +174,7 @@
                         </span>
                         <span>Saída</span>
                     </div>
-                    <span id="time-saida" class="timeline-time">--:--</span>
+                    <div class="timeline-record"><span id="time-saida" class="timeline-time">--:--</span><div class="timeline-controls" id="controls-saida"></div></div>
                 </div>
             </div>
 
@@ -188,6 +189,17 @@
                 </div>
             </div>
         </div>
+
+        <section class="past-days-card" aria-labelledby="past-days-title">
+            <div class="section-title">
+                <span id="past-days-title">Dias anteriores</span>
+            </div>
+            <div id="past-days-list" class="past-days-list">
+                <p class="past-days-empty">Carregando…</p>
+            </div>
+        </section>
+
+        <button type="button" id="btn-edit-points" class="btn-edit-points">Editar pontos registrados</button>
 
         <button type="button" id="btn-relatorio-banner" class="reports-banner">
             <span class="reports-banner-icon" aria-hidden="true">
