@@ -599,6 +599,7 @@ footer {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+    min-width: 0;
     padding: 10px 12px;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
@@ -647,12 +648,43 @@ footer {
     flex-direction: column;
     align-items: flex-end;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .timeline-controls,
 .edit-point-actions {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 6px;
+    max-width: 100%;
+}
+
+.timeline-controls > button,
+.edit-point-actions > button {
+    min-height: 44px;
+}
+
+@media (max-width: 480px) {
+    .timeline-item {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .timeline-label {
+        flex: 1 1 100%;
+    }
+
+    .timeline-record {
+        align-items: flex-start;
+        width: 100%;
+    }
+
+    .timeline-controls,
+    .edit-point-actions {
+        justify-content: flex-start;
+    }
 }
 
 .btn-punch-edit,
@@ -712,8 +744,6 @@ footer {
 }
 
 @media (max-width: 420px) {
-    .timeline-item { align-items: flex-start; }
-    .timeline-record { align-items: flex-end; }
     .btn-punch-edit, .btn-punch-delete { min-height: 44px; padding-inline: 10px; }
 }
 

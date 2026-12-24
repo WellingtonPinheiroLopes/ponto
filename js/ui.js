@@ -193,6 +193,11 @@ async function handleAction(action) {
     }
 }
 
+export function renderTimelineControls(action, value) {
+    if (!ACTIONS.includes(action) || !value) return '';
+    return `<button type="button" class="btn-punch-edit" data-edit-point="${escapeHtml(action)}" aria-label="Editar ${escapeHtml(action)} das ${escapeHtml(value)}">Editar</button><button type="button" class="btn-punch-delete" data-delete-point="${escapeHtml(action)}" aria-label="Excluir ${escapeHtml(action)} das ${escapeHtml(value)}">Excluir</button>`;
+}
+
 function updateTimeline(times) {
     const actionSuffix = {
         Entrada: 'entrada',
@@ -220,9 +225,7 @@ function updateTimeline(times) {
         const controls = document.getElementById(`controls-${actionSuffix[action]}`);
         if (controls) {
             controls.replaceChildren();
-            if (value) {
-                controls.innerHTML = `<button type="button" class="btn-punch-edit" data-edit-point="${escapeHtml(action)}" aria-label="Editar ${escapeHtml(action)} das ${escapeHtml(value)}">Editar</button><button type="button" class="btn-punch-delete" data-delete-point="${escapeHtml(action)}" aria-label="Excluir ${escapeHtml(action)} das ${escapeHtml(value)}">Excluir</button>`;
-            }
+            controls.innerHTML = renderTimelineControls(action, value);
         }
     });
 }
