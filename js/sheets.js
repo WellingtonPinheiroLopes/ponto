@@ -51,11 +51,16 @@ export async function getMonthData(spreadsheetId) {
     return readRange(spreadsheetId, 'Pontos!A1:M');
 }
 
-export async function writeRange(spreadsheetId, range, values) {
+export async function writeRange(
+    spreadsheetId,
+    range,
+    values,
+    valueInputOption = 'USER_ENTERED'
+) {
     const encodedRange = encodeURIComponent(range);
 
     return sheetsRequest(
-        `${SHEETS_API}/${spreadsheetId}/values/${encodedRange}?valueInputOption=USER_ENTERED`,
+        `${SHEETS_API}/${spreadsheetId}/values/${encodedRange}?valueInputOption=${encodeURIComponent(valueInputOption)}`,
         {
             method: 'PUT',
             body: JSON.stringify({

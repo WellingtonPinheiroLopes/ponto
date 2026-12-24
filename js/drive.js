@@ -42,7 +42,7 @@ async function googleRequest(url, options = {}) {
     return data;
 }
 
-export async function getOrCreateMonthlySheet(yearMonth) {
+export async function findMonthlySheet(yearMonth) {
     const title = `Controle de Ponto - ${yearMonth}`;
 
     const query = [
@@ -55,7 +55,13 @@ export async function getOrCreateMonthlySheet(yearMonth) {
         `${DRIVE_API}/files?q=${encodeURIComponent(query)}&fields=files(id,name)`
     );
 
-    let spreadsheetId = files.files?.[0]?.id;
+    return files.files?.[0]?.id || null;
+}
+
+export async function getOrCreateMonthlySheet(yearMonth) {
+    const title = `Controle de Ponto - ${yearMonth}`;
+
+    let spreadsheetId = await findMonthlySheet(yearMonth);
 
     if (!spreadsheetId) {
         const created = await googleRequest(`${DRIVE_API}/files`, {
